@@ -2,7 +2,7 @@ use crate::utils;
 use crate::Login;
 use std::fs;
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 pub fn read_ids() -> Option<Vec<String>> {
     if Path::new(&format!("{}/bitwarden-menu/cache", *utils::CACHE_PATH)).exists() {
@@ -20,11 +20,11 @@ pub fn read_ids() -> Option<Vec<String>> {
 pub fn write(logins: &[Login]) {
     fs::create_dir_all(format!("{}/bitwarden-menu/images", *utils::CACHE_PATH)).unwrap();
 
-    let mut rofi_cache =
-        fs::File::create(format!("{}/bitwarden-menu/rofi", *utils::CACHE_PATH)).unwrap();
+    let mut fuzzel_cache =
+        fs::File::create(format!("{}/bitwarden-menu/fuzzel", *utils::CACHE_PATH)).unwrap();
     for login in logins {
         cache_image(login);
-        write!(rofi_cache, "{}", login.to_rofi_string()).unwrap();
+        write!(fuzzel_cache, "{}", login.to_fuzzel_string()).unwrap();
     }
 
     let mut buffer =
@@ -66,14 +66,20 @@ fn cache_image(login: &Login) {
                 .copy_to(&mut file)
                 .unwrap();
         }
-        None => std::os::unix::fs::symlink(
-            format!("{}/bitwarden-menu/default.png", *utils::DATA_PATH),
-            format!(
+        None => {
+            let img_path = PathBuf::from(format!(
                 "{}/bitwarden-menu/images/{}.png",
                 *utils::CACHE_PATH,
                 login.id
-            ),
-        )
-        .unwrap(),
+            ));
+            if !img_path.exists() && !img_path.is_symlink() {
+                println!("{:?}", img_path);
+                std::os::unix::fs::symlink(
+                    format!("{}/bitwarden-menu/default.png", *utils::DATA_PATH),
+                    img_path,
+                )
+                .unwrap()
+            }
+        }
     }
 }

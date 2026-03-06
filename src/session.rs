@@ -71,11 +71,11 @@ impl Session {
     }
 
     fn get_password(err: Option<&str>) -> String {
-        let mut args = vec!["-dmenu", "-l", "0", "-password", "-p", "Password:"];
+        let mut args = vec!["-d", "-l", "0", "--password", "-p", "Password: "];
         if let Some(e) = err {
-            args.extend(["-mesg", e]);
+            args.extend(["--mesg", e]);
         }
-        let output = run_command("rofi", &args);
+        let output = run_command("fuzzel", &args);
         if let Some(1) = output.status.code() {
             std::process::exit(0);
         }

@@ -20,9 +20,9 @@ pub struct Login {
 }
 
 impl Login {
-    pub fn to_rofi_string(&self) -> String {
+    pub fn to_fuzzel_string(&self) -> String {
         format!(
-            "{}\n<i>{}</i>\0icon\x1f{}/bitwarden-menu/images/{}.png\x0f",
+            "{} ({})\0icon\x1f{}/bitwarden-menu/images/{}.png\n",
             self.name,
             self.username.clone().unwrap_or_default(),
             *CACHE_PATH,
@@ -30,7 +30,7 @@ impl Login {
         )
     }
 
-    pub fn to_rofi_string_detailed(&self) -> String {
+    pub fn to_fuzzel_string_detailed(&self) -> String {
         let mut string = format!(
             "Name:\n<i>{}</i>\0icon\x1f{}/bitwarden-menu/images/{}.png\x0f",
             self.name, *CACHE_PATH, self.id
@@ -89,6 +89,6 @@ impl<T, E: std::fmt::Display> VisualUnwrap for Result<T, E> {
 }
 
 pub fn show_error<E: std::fmt::Display>(err: E) -> ! {
-    run_command("rofi", &["-e", &format!("{}", &err)]);
+    run_command("fuzzel", &["-e", &format!("{}", &err)]);
     std::process::exit(1);
 }

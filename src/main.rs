@@ -1,9 +1,7 @@
-#![feature(result_option_inspect)]
-
 use crate::utils::Login;
 use crate::vault::Vault;
 use copypasta_ext::prelude::*;
-use copypasta_ext::x11_bin::ClipboardContext;
+use copypasta_ext::wayland_bin::ClipboardContext;
 use notify_rust::Notification;
 use std::io::Write;
 use std::path::Path;
@@ -19,7 +17,7 @@ fn main() {
     let mut vault = Vault::default();
     let mut ctx = ClipboardContext::new().unwrap();
 
-    if !Path::new(&format!("{}/bitwarden-menu/rofi", *utils::CACHE_PATH)).exists()
+    if !Path::new(&format!("{}/bitwarden-menu/fuzzel", *utils::CACHE_PATH)).exists()
         || !Path::new(&format!("{}/bitwarden-menu/cache", *utils::CACHE_PATH)).exists()
         || !Path::new(&format!("{}/bitwarden-menu/images/", *utils::CACHE_PATH)).exists()
     {
@@ -30,31 +28,36 @@ fn main() {
     let mut index: usize = 0;
 
     loop {
-        let output = Command::new("rofi")
+        let mut fuzzel = Command::new("fuzzel")
             .args([
-                "-dmenu",       // Launch in dmenu mode
-                "-sep",         // Set the seperator between entries to
-                "\x0f",         // \x0f to allow for \n
+                "-d",           // Launch in dmenu mode
                 "-p",           // Set the prompt text to
-                "Bitwarden:",   // Bitwarden:
-                "-i",           // Case-insensitive
-                "-no-custom",   // Don't allow custom input
-                "-format",      // Set return type to
-                "i",            // index of entry instead of name
-                "-markup-rows", // Parse pango markup
-                "-selected-row",
+                "Bitwarden: ",  // Bitwarden:
+                "--only-match", // Don't allow custom input
+                "--index",      // Set return type to index of entry instead of name
+                "--select-index",
                 &index.to_string(),
-                "-mesg",
-                "Alt+1 - Show details",
-                "-input", // Select input file
-                &format!("{}/bitwarden-menu/rofi", *utils::CACHE_PATH),
             ])
-            .output()
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let _input = Command::new("cat")
+            .args([&format!("{}/bitwarden-menu/fuzzel", *utils::CACHE_PATH)])
+            .stdout(fuzzel.stdin.take().unwrap())
+            .spawn()
+            .unwrap()
+            .wait();
+        let output = fuzzel
+            .wait_with_output()
             .expect("Failed to execute process");
         let stdout = utils::parse_output(output.stdout);
+        let stderr = utils::parse_output(output.stderr);
         match output.status.code().unwrap() {
             1 => {
-                println!("Return");
+                println!("Error occured:");
+                println!("{stdout}");
+                println!("{stderr}");
                 return;
             }
             0 => {
@@ -84,15 +87,19 @@ fn main() {
                     )),
                 }
             }
+            2 => {
+                println!("Close");
+                return;
+            }
             10 => {
                 println!("Show login");
                 // Show login
                 index = stdout.parse::<usize>().unwrap();
                 let id = ids.get(index).unwrap();
                 let login = vault.get_login(id);
-                let mut rofi = Command::new("rofi")
+                let mut fuzzel = Command::new("fuzzel")
                     .args([
-                        "-dmenu",       // Launch in dmenu mode
+                        "-d",           // Launch in dmenu mode
                         "-sep",         // Set the seperator between entries to
                         "\x0f",         // \x0f to allow for \n
                         "-i",           // Case-insensitive
@@ -105,14 +112,14 @@ fn main() {
                     .spawn()
                     .expect("Failed to execute process");
 
-                let mut stdin = rofi.stdin.take().expect("Failed to open stdin");
+                let mut stdin = fuzzel.stdin.take().expect("Failed to open stdin");
                 std::thread::spawn(move || {
                     stdin
-                        .write_all(login.to_rofi_string_detailed().as_bytes())
+                        .write_all(login.to_fuzzel_string_detailed().as_bytes())
                         .expect("Failed to write to stdin");
                 });
 
-                let output = rofi.wait_with_output().expect("Failed to read stdout");
+                let output = fuzzel.wait_with_output().expect("Failed to read stdout");
                 println!("{}", utils::parse_output(output.stdout));
             }
             _ => println!("index: {}, code: {}", index, output.status.code().unwrap()),
