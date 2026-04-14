@@ -19,7 +19,7 @@ impl Session {
             }
             "" => (),
             _ => {
-                panic!("Error: bw {}\n{}", session_args.join(" "), err);
+                eprintln!("Error: bw {}\n{}", session_args.join(" "), err);
             }
         }
         output
